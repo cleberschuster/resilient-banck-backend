@@ -1,0 +1,80 @@
+package com.bank.backend.controller
+
+import com.bank.backend.model.*
+import com.bank.backend.security.JwtService
+import com.bank.backend.service.BankService
+import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
+import org.springframework.security.core.Authentication
+import org.springframework.web.bind.annotation.*
+import java.math.BigDecimal
+import java.util.UUID
+
+@RestController
+@RequestMapping("/v1")
+class BankController(
+    private val bankService: BankService,
+    private val jwtService: JwtService
+) {
+
+    @PostMapping("/auth/login")
+    fun login(@RequestBody req: LoginRequest): ResponseEntity<Any> {
+        val tokens = bankService.authenticate(req.cpf, req.password)
+            ?: return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("CPF ou senha inválidos.")
+        return ResponseEntity.ok(tokens)
+    }
+
+    @PostMapping("/auth/refresh")
+    fun refresh(@RequestBody req: RefreshRequest): ResponseEntity<Any> {
+        val claims = jwtService.parseClaims(req.refresh_token)
+        if (claims == null || claims["type"] != "refresh") {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Refresh token inválido.")
+        }
+        val account = claims.subject
+        return ResponseEntity.ok(
+            TokenResponse(
+                access_token = jwtService.generateAccessToken(account),
+                refresh_token = jwtService.generateRefreshToken(account),
+                account_number = account,
+                owner_name = ""
+            )
+        )
+    }
+
+    @GetMapping("/account/balance")
+    fun getBalance(auth: Authentication): ResponseEntity<Any> {
+        val balance = bankService.getBalance(auth.name)
+            ?: return ResponseEntity.notFound().build()
+        return ResponseEntity.ok(balance)
+    }
+
+    @PostMapping("/transfers")
+    fun createTransfer(
+        auth: Authentication,
+        @RequestHeader("Idempotency-Key") idempotencyKey: String,
+        @RequestHeader("X-Simulate-Drop", required = false) simulateDrop: String?,
+        @RequestBody req: TransferRequest
+    ): ResponseEntity<TransferResponse> {
+        val result = bankService.executeTransfer(
+            idempotencyKey = UUID.fromString(idempotencyKey),
+            sourceAccountNumber = auth.name,
+            destinationAccountNumber = req.destination_account,
+            amount = BigDecimal(req.amount)
+        )
+
+        // Simulação de queda de internet após o @Transactional já ter feito commit no PostgreSQL
+        if (simulateDrop == "true") {
+            println("⚠️ [SIMULAÇÃO] Gravado no PostgreSQL! Derrubando resposta HTTP...")
+            throw RuntimeException("Simulação de queda de rede após efetivação")
+        }
+
+        return ResponseEntity.ok(result)
+    }
+
+    @GetMapping("/transfers/status/{idempotencyKey}")
+    fun getTransferStatus(@PathVariable idempotencyKey: String): ResponseEntity<Any> {
+        val status = bankService.getTransferStatus(UUID.fromString(idempotencyKey))
+            ?: return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Transação não encontrada.")
+        return ResponseEntity.ok(status)
+    }
+}
