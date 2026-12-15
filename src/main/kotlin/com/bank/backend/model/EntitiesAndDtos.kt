@@ -107,3 +107,38 @@ data class AccountBalanceResponse(
     val owner_name: String,
     val balance: String
 )
+
+//Abaixo os scripts das tabelas no banco de dados
+
+//CREATE TABLE accounts (
+//account_number VARCHAR(20) PRIMARY KEY,
+//cpf VARCHAR(14) UNIQUE NOT NULL,
+//password_hash VARCHAR(100) NOT NULL,
+//owner_name VARCHAR(100) NOT NULL,
+//balance NUMERIC(19, 4) NOT NULL CHECK (balance >= 0),
+//updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+//);
+//
+//CREATE TABLE idempotency_records (
+//idempotency_key UUID PRIMARY KEY,
+//account_number VARCHAR(20) NOT NULL,
+//status VARCHAR(30) NOT NULL,
+//failure_reason TEXT,
+//created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+//);
+//
+//CREATE TABLE transfers (
+//id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+//idempotency_key UUID UNIQUE NOT NULL REFERENCES idempotency_records(idempotency_key),
+//source_account VARCHAR(20) NOT NULL REFERENCES accounts(account_number),
+//destination_account VARCHAR(20) NOT NULL REFERENCES accounts(account_number),
+//amount NUMERIC(19, 4) NOT NULL CHECK (amount > 0),
+//status VARCHAR(30) NOT NULL,
+//failure_reason TEXT,
+//created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+//);
+//
+//INSERT INTO accounts (account_number, cpf, password_hash, owner_name, balance) VALUES
+//('10001-1', '11122233344', '123456', 'Cliente Origem', 5000.00),
+//('20002-2', '55566677788', '123456', 'Cliente Destino', 1000.00);
+
