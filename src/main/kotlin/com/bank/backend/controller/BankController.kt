@@ -52,7 +52,6 @@ class BankController(
     fun createTransfer(
         auth: Authentication,
         @RequestHeader("Idempotency-Key") idempotencyKey: String,
-        @RequestHeader("X-Simulate-Drop", required = false) simulateDrop: String?,
         @RequestBody req: TransferRequest
     ): ResponseEntity<TransferResponse> {
         val result = bankService.executeTransfer(
@@ -61,13 +60,6 @@ class BankController(
             destinationAccountNumber = req.destination_account,
             amount = BigDecimal(req.amount)
         )
-
-        // Simulação de queda de internet após o @Transactional já ter feito commit no PostgreSQL
-        if (simulateDrop == "true") {
-            println("⚠️ [SIMULAÇÃO] Gravado no PostgreSQL! Derrubando resposta HTTP...")
-            throw RuntimeException("Simulação de queda de rede após efetivação")
-        }
-
         return ResponseEntity.ok(result)
     }
 
