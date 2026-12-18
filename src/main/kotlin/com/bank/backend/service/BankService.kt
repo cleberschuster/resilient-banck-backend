@@ -1,13 +1,15 @@
 package com.bank.backend.service
 
 import com.bank.backend.model.*
-import com.bank.backend.repository.*
+import com.bank.backend.repository.AccountRepository
+import com.bank.backend.repository.IdempotencyRepository
+import com.bank.backend.repository.TransferRepository
 import com.bank.backend.security.JwtService
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
 import java.time.OffsetDateTime
-import java.util.UUID
+import java.util.*
 
 @Service
 class BankService(
@@ -87,16 +89,21 @@ class BankService(
         val destAccount = accountRepo.findById(destinationAccountNumber).orElse(null)
             ?: return failTransfer(record, sourceAccountNumber, destinationAccountNumber, amount, "Conta destino não encontrada.")
 
-        // 3. Movimenta os saldos (o Hibernate salva no PostgreSQL automaticamente ao fim do @Transactional)
+
+        // 3. Movimenta os saldos e força o salvamento imediato no PostgreSQL
         sourceAccount.balance = sourceAccount.balance.subtract(amount)
         sourceAccount.updatedAt = OffsetDateTime.now()
+        accountRepo.saveAndFlush(sourceAccount)
 
         destAccount.balance = destAccount.balance.add(amount)
         destAccount.updatedAt = OffsetDateTime.now()
+        accountRepo.saveAndFlush(destAccount)
 
-        // 4. Registra o sucesso na idempotência e no livro-razão
+        // 4. Força o UPDATE de 'PROCESSING' para 'COMPLETED' na tabela de idempotência
         record.status = "COMPLETED"
-        transferRepo.save(
+        idempotencyRepo.saveAndFlush(record)
+
+        transferRepo.saveAndFlush(
             Transfer(
                 idempotencyKey = idempotencyKey,
                 sourceAccount = sourceAccountNumber,
@@ -118,7 +125,9 @@ class BankService(
     ): TransferResponse {
         record.status = "FAILED"
         record.failureReason = reason
-        transferRepo.save(
+        idempotencyRepo.saveAndFlush(record)
+
+        transferRepo.saveAndFlush(
             Transfer(
                 idempotencyKey = record.idempotencyKey,
                 sourceAccount = source,
