@@ -54,12 +54,21 @@ class BankController(
         @RequestHeader("Idempotency-Key") idempotencyKey: String,
         @RequestBody req: TransferRequest
     ): ResponseEntity<TransferResponse> {
+
+//        println("⏳ [TESTE] Requisição recebida! Aguardando 15 segundos antes de processar...")
+//
+//        // Segura a thread por 15 segundos para dar tempo de você desligar a internet do emulador
+//        Thread.sleep(15_000)
+//
+//        println("🚀 [TESTE] Processando transferência no banco de dados...")
         val result = bankService.executeTransfer(
             idempotencyKey = UUID.fromString(idempotencyKey),
             sourceAccountNumber = auth.name,
             destinationAccountNumber = req.destination_account,
             amount = BigDecimal(req.amount)
         )
+
+//        println("✅ [TESTE] Transferência gravada no PostgreSQL! Enviando resposta...")
         return ResponseEntity.ok(result)
     }
 
