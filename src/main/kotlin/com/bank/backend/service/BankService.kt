@@ -5,6 +5,7 @@ import com.bank.backend.repository.AccountRepository
 import com.bank.backend.repository.IdempotencyRepository
 import com.bank.backend.repository.TransferRepository
 import com.bank.backend.security.JwtService
+import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
@@ -47,6 +48,25 @@ class BankService(
             status = record.status,
             failure_reason = record.failureReason
         )
+    }
+
+    fun getTransferHistory(accountNumber: String, page: Int, size: Int): List<TransferResponse> {
+        val pageable = PageRequest.of(maxOf(0, page - 1), size)
+        val transfers = transferRepo.findBySourceAccountOrDestinationAccountOrderByCreatedAtDesc(
+            accountNumber,
+            accountNumber,
+            pageable
+        )
+        return transfers.map { t ->
+            TransferResponse(
+                idempotency_key = t.idempotencyKey.toString(),
+                status = t.status,
+                destination_account = t.destinationAccount,
+                amount = t.amount.toPlainString(),
+                failure_reason = t.failureReason,
+                created_at = t.createdAt.toInstant().toEpochMilli()
+            )
+        }
     }
 
     // @Transactional garante atomicidade ACID: ou salva tudo (débito + crédito + recibo) ou desfaz tudo
@@ -113,7 +133,12 @@ class BankService(
             )
         )
 
-        return TransferResponse(idempotencyKey.toString(), "COMPLETED")
+        return TransferResponse(
+            idempotency_key = idempotencyKey.toString(),
+            status = "COMPLETED",
+            destination_account = destinationAccountNumber,
+            amount = amount.toPlainString()
+        )
     }
 
     private fun failTransfer(
@@ -137,6 +162,12 @@ class BankService(
                 failureReason = reason
             )
         )
-        return TransferResponse(record.idempotencyKey.toString(), "FAILED", reason)
+        return TransferResponse(
+            idempotency_key = record.idempotencyKey.toString(),
+            status = "FAILED",
+            destination_account = dest,
+            amount = amount.toPlainString(),
+            failure_reason = reason
+        )
     }
 }

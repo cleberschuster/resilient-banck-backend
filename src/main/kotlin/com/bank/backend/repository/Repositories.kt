@@ -2,6 +2,7 @@ package com.bank.backend.repository
 
 import com.bank.backend.model.*
 import jakarta.persistence.LockModeType
+import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Query
@@ -19,4 +20,10 @@ interface AccountRepository : JpaRepository<Account, String> {
 
 interface IdempotencyRepository : JpaRepository<IdempotencyRecord, UUID>
 
-interface TransferRepository : JpaRepository<Transfer, UUID>
+interface TransferRepository : JpaRepository<Transfer, UUID> {
+    fun findBySourceAccountOrDestinationAccountOrderByCreatedAtDesc(
+        sourceAccount: String,
+        destinationAccount: String,
+        pageable: Pageable
+    ): List<Transfer>
+}

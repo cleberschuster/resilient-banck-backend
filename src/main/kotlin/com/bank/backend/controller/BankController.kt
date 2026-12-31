@@ -78,4 +78,18 @@ class BankController(
             ?: return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Transação não encontrada.")
         return ResponseEntity.ok(status)
     }
+
+    @GetMapping("/transfers/history")
+    fun getTransferHistory(
+        auth: Authentication,
+        @RequestParam(defaultValue = "1") page: Int,
+        @RequestParam(defaultValue = "20") size: Int
+    ): ResponseEntity<List<TransferResponse>> {
+        val history = bankService.getTransferHistory(
+            accountNumber = auth.name,
+            page = page,
+            size = size
+        )
+        return ResponseEntity.ok(history)
+    }
 }

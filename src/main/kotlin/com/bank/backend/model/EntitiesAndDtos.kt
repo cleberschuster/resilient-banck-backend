@@ -99,7 +99,10 @@ data class TransferRequest(
 data class TransferResponse(
     val idempotency_key: String,
     val status: String,
-    val failure_reason: String? = null
+    val destination_account: String? = null,
+    val amount: String? = null,
+    val failure_reason: String? = null,
+    val created_at: Long? = null
 )
 
 data class AccountBalanceResponse(
@@ -141,4 +144,3 @@ data class AccountBalanceResponse(
 //INSERT INTO accounts (account_number, cpf, password_hash, owner_name, balance) VALUES
 //('10001-1', '11122233344', '123456', 'Cliente Origem', 5000.00),
 //('20002-2', '55566677788', '123456', 'Cliente Destino', 1000.00);
-
